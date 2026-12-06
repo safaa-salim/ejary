@@ -1,9 +1,10 @@
-﻿import '../../../../routes/app_routes.dart';
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+
 import '../../../../core/services/settings_service.dart';
+import '../../../../routes/app_routes.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -13,13 +14,19 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  final storage = Get.find<GetStorage>();
   final settings = Get.find<SettingsService>();
-  final storage = GetStorage();
-
   final pinController = TextEditingController();
   final confirmController = TextEditingController();
 
-  bool pinCreated = false;
+  bool pinExists = false;
+  bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    pinExists = storage.read('user_pin') != null;
+  }
 
   @override
   void dispose() {
@@ -33,34 +40,36 @@ class _SplashScreenState extends State<SplashScreen> {
     final confirmation = confirmController.text;
 
     if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
-      Get.snackbar(
-        'تنبيه',
-        'يجب إدخال رمز مكون من 4 أرقام',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar('تنبيه', 'الرمز يجب أن يتكون من 4 أرقام');
       return;
     }
 
     if (pin != confirmation) {
-      Get.snackbar(
-        'تنبيه',
-        'الرمزان غير متطابقين',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar('تنبيه', 'الرمزان غير متطابقين');
       return;
     }
 
     await storage.write('user_pin', pin);
+    openHome();
+  }
 
-    if (!mounted) return;
+  void login() {
+    final savedPin = storage.read('user_pin');
 
-    setState(() => pinCreated = true);
+    if (pinController.text == savedPin) {
+      openHome();
+    } else {
+      pinController.clear();
+      Get.snackbar(
+        'تنبيه',
+        'رمز الدخول غير صحيح',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
 
-    Get.snackbar(
-      'إيجاري',
-      'تم إنشاء رمز PIN بنجاح',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+  void openHome() {
+    Get.offAllNamed(AppRoutes.home);
   }
 
   @override
@@ -74,132 +83,86 @@ class _SplashScreenState extends State<SplashScreen> {
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           appBar: AppBar(
-            elevation: 0,
             actions: [
               IconButton(
-                tooltip: isArabic ? 'English' : 'العربية',
-                onPressed: () {
-                  settings.changeLanguage(isArabic ? 'en' : 'ar');
-                },
-                icon: const Icon(Icons.language_rounded),
+                onPressed: () => settings.changeLanguage(isArabic ? 'en' : 'ar'),
+                icon: const Icon(Icons.language),
               ),
               IconButton(
-                tooltip: isDark
-                    ? (isArabic ? 'الوضع النهاري' : 'Light mode')
-                    : (isArabic ? 'الوضع الليلي' : 'Dark mode'),
-                onPressed: () {
-                  settings.changeTheme(!isDark);
-                },
-                icon: Icon(
-                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                ),
+                onPressed: () => settings.changeTheme(!isDark),
+                icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
               ),
-              const SizedBox(width: 8),
             ],
           ),
           body: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      Icons.home_work_rounded,
-                      size: 85,
-                      color: primary,
-                    ),
+                    Icon(Icons.home_work_rounded, size: 85, color: primary),
                     const SizedBox(height: 12),
                     const Text(
-                      'Ejary | إيجاري',
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      'إيجاري | Ejary',
+                      style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       isArabic
-                          ? 'منصتك للبحث عن العقار المناسب'
-                          : 'Find the right property for you',
+                          ? 'إدارة عقاراتك بكل سهولة'
+                          : 'Manage your properties easily',
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 40),
-
-                    Icon(
-                      pinCreated
-                          ? Icons.verified_rounded
-                          : Icons.lock_outline_rounded,
-                      size: 45,
-                      color: primary,
-                    ),
-                    const SizedBox(height: 14),
-
+                    const SizedBox(height: 35),
+                    Icon(Icons.lock_outline, size: 42, color: primary),
+                    const SizedBox(height: 12),
                     Text(
-                      pinCreated
-                          ? (isArabic
-                              ? 'تم إنشاء رمزك بنجاح'
-                              : 'Your PIN has been created')
-                          : (isArabic
-                              ? 'إنشاء رمز الأمان'
-                              : 'Create Security PIN'),
+                      pinExists
+                          ? (isArabic ? 'تسجيل الدخول' : 'Login')
+                          : (isArabic ? 'إنشاء رمز الدخول' : 'Create PIN'),
                       style: const TextStyle(
-                        fontSize: 21,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 10),
-
-                    if (!pinCreated) ...[
-                      Text(
-                        isArabic
-                            ? 'اختر رمزاً سرياً مكوناً من 4 أرقام'
-                            : 'Choose a 4-digit PIN',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 22),
-
-                      _PinField(
-                        controller: pinController,
-                        hint: isArabic ? 'الرمز الجديد' : 'New PIN',
-                      ),
+                    const SizedBox(height: 20),
+                    _PinField(
+                      controller: pinController,
+                      hint: isArabic ? 'رمز الدخول' : 'PIN',
+                    ),
+                    if (!pinExists) ...[
                       const SizedBox(height: 14),
-
                       _PinField(
                         controller: confirmController,
-                        hint: isArabic ? 'تأكيد الرمز' : 'Confirm PIN',
+                        hint: isArabic ? 'تأكيد رمز الدخول' : 'Confirm PIN',
                       ),
-                      const SizedBox(height: 24),
-
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: createPin,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: pinExists ? login : createPin,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
                           ),
-                          child: Text(
-                            isArabic ? 'تأكيد الرمز' : 'Confirm PIN',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        ),
+                        child: Text(
+                          pinExists
+                              ? (isArabic ? 'تسجيل الدخول' : 'Login')
+                              : (isArabic ? 'إنشاء الرمز' : 'Create PIN'),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                    ] else ...[
-                      Text(
-                        isArabic
-                            ? 'أصبح رمز الأمان جاهزاً'
-                            : 'Your security PIN is ready',
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -215,10 +178,7 @@ class _PinField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
 
-  const _PinField({
-    required this.controller,
-    required this.hint,
-  });
+  const _PinField({required this.controller, required this.hint});
 
   @override
   Widget build(BuildContext context) {
@@ -244,4 +204,3 @@ class _PinField extends StatelessWidget {
     );
   }
 }
-
